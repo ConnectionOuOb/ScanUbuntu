@@ -67,6 +67,18 @@ ssh_service_name() {
     fi
 }
 
+ssh_listen_port() {
+    local port=22
+    local detected=""
+    if command -v sshd >/dev/null 2>&1; then
+        detected=$(sshd -T 2>/dev/null | awk 'tolower($1)=="port" {print $2; exit}')
+    fi
+    if [[ "$detected" =~ ^[0-9]+$ ]]; then
+        port=$detected
+    fi
+    printf '%s\n' "$port"
+}
+
 configure_ssh() {
     install_package openssh-server || return 1
     local drop_in="/etc/ssh/sshd_config.d/99-scanubuntu.conf"
@@ -92,14 +104,8 @@ configure_component() {
     case "$component" in
         ufw)
             install_package ufw || return 1
-            local ssh_port=22
-            if [[ -f /etc/ssh/sshd_config ]]; then
-                local cfg_port
-                cfg_port=$(grep -E '^[[:space:]]*Port[[:space:]]+' /etc/ssh/sshd_config | tail -n 1 | awk '{print $2}')
-                if [[ "$cfg_port" =~ ^[0-9]+$ ]]; then
-                    ssh_port=$cfg_port
-                fi
-            fi
+            local ssh_port
+            ssh_port=$(ssh_listen_port)
             ufw allow "${ssh_port}/tcp" || return 1
             ufw --force enable || return 1
             return 0

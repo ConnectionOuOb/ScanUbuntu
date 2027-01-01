@@ -16,18 +16,16 @@ concurrency:
 jobs:
   lint:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: true
+    timeout-minutes: 8
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install ShellCheck
-        run: sudo apt-get update && sudo apt-get install -y shellcheck
       - name: Syntax check
         run: bash -n scan.sh fix.sh firewall.sh
       - name: ShellCheck
-        run: shellcheck scan.sh fix.sh firewall.sh
+        run: |
+          command -v shellcheck
+          shellcheck scan.sh fix.sh firewall.sh
       - name: Help output
         run: |
           bash scan.sh --help

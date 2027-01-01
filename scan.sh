@@ -65,8 +65,10 @@ mark_warn() {
 sshd_effective() {
     local key="$1"
     local value=""
+    local key_lc
+    key_lc=$(tr '[:upper:]' '[:lower:]' <<<"$key")
     if have_cmd sshd; then
-        value=$(run_root sshd -T 2>/dev/null | awk -v k="$(echo "$key" | tr '[:upper:]' '[:lower:]')" 'tolower($1)==k {print $2; exit}')
+        value=$(run_root sshd -T 2>/dev/null | awk -v k="$key_lc" 'tolower($1)==k {print $2; exit}')
     fi
     if [[ -z "$value" ]]; then
         local file
@@ -255,13 +257,16 @@ check_ssh_failed_logins() {
     fi
 
     if [[ -n "$log_file" ]]; then
-        local failed_count
-        if failed_count=$(run_root grep -c "Failed password" "$log_file" 2>/dev/null); then
-            echo "Failed password attempts: $failed_count"
-            mark_enabled "SSH Log Monitoring"
-        elif grep -c "Failed password" "$log_file" >/dev/null 2>&1; then
+        local failed_count=""
+        if [[ -r "$log_file" ]]; then
             failed_count=$(grep -c "Failed password" "$log_file" || true)
-            echo "Failed password attempts: ${failed_count:-0}"
+        elif failed_count=$(run_root grep -c "Failed password" "$log_file" 2>/dev/null) || [[ "${failed_count}" =~ ^[0-9]+$ ]]; then
+            :
+        else
+            failed_count=""
+        fi
+        if [[ "$failed_count" =~ ^[0-9]+$ ]]; then
+            echo "Failed password attempts: $failed_count"
             mark_enabled "SSH Log Monitoring"
         else
             mark_warn "SSH log exists but is not readable"
@@ -323,7 +328,9 @@ if [[ ${#DISABLED_KEYS[@]} -gt 0 ]]; then
     done
     if [[ ${#FIX_ARGS[@]} -gt 0 ]]; then
         echo "Suggested fix command:"
-        echo "  sudo ${SCRIPT_DIR}/fix.sh ${FIX_ARGS[*]}"
+        printf '  sudo %q' "${SCRIPT_DIR}/fix.sh"
+        printf ' %q' "${FIX_ARGS[@]}"
+        printf '\n'
         echo
     fi
 fi

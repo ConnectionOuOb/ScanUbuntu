@@ -30,8 +30,8 @@ if ! command -v ss >/dev/null 2>&1; then
 fi
 
 SSH_PORT=22
-if [[ -f /etc/ssh/sshd_config ]]; then
-    SSH_CFG_PORT=$(grep -E '^[[:space:]]*Port[[:space:]]+' /etc/ssh/sshd_config | tail -n 1 | awk '{print $2}')
+if command -v sshd >/dev/null 2>&1; then
+    SSH_CFG_PORT=$(sshd -T 2>/dev/null | awk 'tolower($1)=="port" {print $2; exit}')
     if [[ "${SSH_CFG_PORT}" =~ ^[0-9]+$ ]]; then
         SSH_PORT=$SSH_CFG_PORT
     fi
